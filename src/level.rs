@@ -4,14 +4,24 @@ use bevy::prelude::*;
 use crate::{camera::SKY_COLOR, player::Player};
 
 //const LEVELS: &[&str] = &["levels/level_01.glb", "levels/level_02.glb", "levels/level_03.glb", "levels/level_04.glb", "levels/level_05.glb", "levels/level_06.glb"];
-const LEVELS: &[&str] = &["levels/test_level.glb"];
+const LEVELS: &[&str] = &[
+    "levels/level_01.glb",
+    "levels/level_02.glb",
+    "levels/level_03.glb",
+    "levels/level_04.glb",
+    "levels/level_05.glb",
+    "levels/level_06.glb",
+    "levels/level_07.glb",
+    "levels/level_08.glb",
+];
 const KILL_HEIGHT: f32 = -10.0;
 
 #[derive(States, Default, Debug, Clone, PartialEq, Eq, Hash)]
 pub enum LevelPhase {
     #[default]
     Playing,
-    Results,
+    Finished,
+    Results, //TODO IMPLEMENT
 }
 
 #[derive(PhysicsLayer, Default)]
@@ -61,6 +71,9 @@ struct RequestedLevel(Option<usize>);
 #[derive(Resource, Default)]
 struct CurrentLevel(Option<usize>);
 
+#[derive(Resource)]
+struct FinishedCountdown(Timer);
+
 pub struct LevelPlugin;
 impl Plugin for LevelPlugin {
     fn build(&self, app: &mut App) {
@@ -72,7 +85,6 @@ impl Plugin for LevelPlugin {
             .add_message::<LevelRestarted>()
             .init_state::<LevelPhase>()
             .add_systems(Startup, request_default_level)
-            .add_systems(OnExit(LevelPhase::Results), advance_to_next_level)
             .add_systems(
                 Update,
                 (
@@ -86,9 +98,39 @@ impl Plugin for LevelPlugin {
                     load_requested_level,
                 )
                     .chain(),
+            )
+            .add_systems(OnEnter(LevelPhase::Finished), start_finished_countdown)
+            .add_systems(
+                Update,
+                tick_finished_countdown.run_if(in_state(LevelPhase::Finished)),
             );
     }
 }
+
+fn start_finished_countdown(mut commands: Commands) {
+    commands.insert_resource(FinishedCountdown(Timer::from_seconds(3.0, TimerMode::Once)));
+}
+
+fn tick_finished_countdown(
+    time: Res<Time>,
+    mut countdown: ResMut<FinishedCountdown>,
+    mut next: ResMut<NextState<LevelPhase>>,
+    mut requested: ResMut<RequestedLevel>,
+    current: Res<CurrentLevel>,
+) {
+    if countdown.0.tick(time.delta()).just_finished() {
+        let Some(index) = current.0 else { return };
+        if index + 1 >= LEVELS.len(){
+            next.set(LevelPhase::Results);
+            return
+        }
+        requested.0 = Some((index + 1) % LEVELS.len());
+        next.set(LevelPhase::Playing);
+    }
+
+}
+
+
 
 fn request_default_level(mut request: ResMut<RequestedLevel>) {
     request.0 = Some(0);
@@ -218,7 +260,7 @@ fn on_finish_entered(
     }
     let Some(index) = current.0 else { return };
     finished.write(LevelFinished { index });
-    next.set(LevelPhase::Results);
+    next.set(LevelPhase::Finished);
 }
 
 fn setup_killzone_collider(
@@ -282,7 +324,3 @@ fn restart_level(
     }
 }
 
-fn advance_to_next_level(current: Res<CurrentLevel>, mut requested: ResMut<RequestedLevel>) {
-    let Some(index) = current.0 else { return };
-    requested.0 = Some((index + 1) % LEVELS.len());
-}

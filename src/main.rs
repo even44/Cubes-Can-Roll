@@ -5,6 +5,7 @@ mod obstacles;
 mod player;
 mod timer;
 mod signals;
+mod results;
 
 use avian3d::PhysicsPlugins;
 use avian3d::dynamics::rigid_body::Friction;
@@ -36,11 +37,12 @@ fn main() {
         ))
         .add_plugins(level::LevelPlugin)
         .add_plugins(timer::LevelTimerPlugin)
+        .add_plugins(results::ResultScreenPlugin)
         .add_plugins(player::PlayerPlugin)
         .add_plugins(obstacles::ObstaclesPlugin)
         .add_plugins(signals::SignalsPlugin)
         //Annouce game start
-        .add_systems(Startup, hello_game_system)
+        .add_systems(Startup, startup_message_system)
         // Spawn systems
         .add_systems(Startup, spawn_camera)
         //Lighting
@@ -59,7 +61,7 @@ fn main() {
         .run();
 }
 
-fn hello_game_system() {
+fn startup_message_system() {
     println!("Started cubes can roll!")
 }
 

@@ -10,12 +10,10 @@ struct TimerText;
 #[derive(Resource, Default)]
 pub struct LevelTimer {
     pub watch: Stopwatch,
-    pub last_time: Option<f32>,
+    pub last_time: std::collections::HashMap<usize, f32>,
     pub best_time: std::collections::HashMap<usize, f32>,
 }
 
-#[derive(Resource)]
-struct ResultsCountdown(Timer);
 
 pub struct LevelTimerPlugin;
 impl Plugin for LevelTimerPlugin {
@@ -24,28 +22,10 @@ impl Plugin for LevelTimerPlugin {
             .add_systems(Startup, spawn_timer_hud)
             .add_systems(Update, update_timer_hud)
             .add_systems(Update, tick.run_if(in_state(LevelPhase::Playing)))
-            .add_systems(Update, (on_level_reset, on_level_finished))
-            .add_systems(OnEnter(LevelPhase::Results), start_results_countdown)
-            .add_systems(
-                Update,
-                tick_results_countdown.run_if(in_state(LevelPhase::Results)),
-            );
+            .add_systems(Update, (on_level_reset, on_level_finished));
     }
 }
 
-fn start_results_countdown(mut commands: Commands) {
-    commands.insert_resource(ResultsCountdown(Timer::from_seconds(3.0, TimerMode::Once)));
-}
-
-fn tick_results_countdown(
-    time: Res<Time>,
-    mut countdown: ResMut<ResultsCountdown>,
-    mut next: ResMut<NextState<LevelPhase>>,
-) {
-    if countdown.0.tick(time.delta()).just_finished() {
-        next.set(LevelPhase::Playing);
-    }
-}
 
 fn spawn_timer_hud(mut commands: Commands) {
     commands.spawn((
@@ -89,7 +69,7 @@ fn on_level_finished(mut finished: MessageReader<LevelFinished>, mut t: ResMut<L
     for msg in finished.read() {
         t.watch.pause();
         let time = t.watch.elapsed_secs();
-        t.last_time = Some(time);
+        t.last_time.insert(msg.index, time);
         let best = t.best_time.entry(msg.index).or_insert(time);
         *best = best.min(time);
     }

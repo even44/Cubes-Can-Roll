@@ -2,7 +2,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 
 use crate::{
-    level::{Layer, LevelEntity},
+    level::LevelEntity,
     player::Player,
     signals::Active,
 };

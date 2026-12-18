@@ -70,7 +70,7 @@ pub fn orbit_target(
 
     let highest_target = targets.iter().max_by_key(|(priority, _, _)| priority.0);
 
-    if let Some((_, target_position, target)) = highest_target {
+    if let Some((_, target_position, _target)) = highest_target {
         if cursor.grab_mode == CursorGrabMode::Locked {
             orbit_camera.yaw -= mouse_input.delta.x * orbit_camera.sensitivity;
             orbit_camera.pitch -= mouse_input.delta.y * orbit_camera.sensitivity;

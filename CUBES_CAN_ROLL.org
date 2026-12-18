@@ -1,0 +1,181 @@
+#+TITLE: Cubes-Can-Roll — desired state
+
+* About this file
+# How to write this spec (my reference):
+# - Feature = one PR. Intent: 1-3 sentences of WHY.
+# - Constraints = product invariants, security, limits.
+# - States (Doom defaults, SPC m t): TODO = wanted, HOLD = not now,
+#   DONE = all boxes ticked, KILL = dropped (say why).
+# - :DEPENDS: only for real build order, not for "related".
+The desired state of Cubes-Can-Roll. The code is the live state.
+
+* Product
+** Intent
+You are a cube. You have 6 sides and need to get to the finish.
+Sometimes stuff is in the way.
+A short minigolf-style obstacle course game, played against the clock.
+v1: 6+ levels playable start to finish, with buttons and doors.
+
+** Non-goals
+No multiplayer
+No level editor in the game: levels are made in Blender
+No sound in v1 (button click is a maybe)
+No story
+
+* Constraints
+- Made in Rust
+- Bevy 0.20, Avian3D for physics
+- Levels are made in Blender and loaded via bevy_skein (components set in Blender)
+- Levels are built from the minigolf kit (assets/levels/kits/minigolf_kit.blend)
+- No AI writes code. AI is only a search engine, 3D artist and idea partner
+
+* Notes
+** Structure
+*** main.rs
+**** Sets up the app and adds all plugins
+**** Sun settings and cursor grab
+*** input.rs
+**** WASD move, Shift sprint, Space jump -> PlayerInput resource
+*** player.rs
+**** Spawns the player cube
+**** Moves it from PlayerInput (only in LevelPhase::Playing)
+**** Grounded check
+*** camera.rs
+**** Orbit camera following the player
+**** Cursor grab, Esc releases
+*** level.rs
+**** LevelPhase: Playing -> Results
+**** Loads levels from LEVELS list, despawns the old one
+**** SpawnPoint, Finish, KillZone, NoCollision, KitPreview components
+**** Restart: R or falling below KILL_HEIGHT
+**** After Results: next level, wraps around to the first
+*** obstacles.rs
+**** CubePile (Count or Density), Spinner, Bouncer, Mover
+**** Mover moves to home + offset while an ancestor is Active
+*** signals.rs
+**** Sender (button) / Receiver (door) linked by channel
+**** PressZone sensor tracks Occupants; any occupant = channel hot
+**** ChannelTable -> Receiver Active each frame
+*** timer.rs
+**** Level timer HUD, stops on finish, resets on restart
+**** Results countdown, then next level
+** Ideas
+- ideas.md has the full Button + Door design (modes, kit pieces, level ideas, open questions)
+** Short term plan
+*** Show total time at the finish of last level.
+**** TODO Check if last level and swap to finished state
+***** AI Plan
+1. The countdown ends and sets `Playing`.
+2. The transition runs `OnExit(Finished)`, where `advance_to_next_level` sets `Results`.
+3. That `Results` is queued for the next frame, so the game spends one frame in `Playing`.
+
+Two systems both pick the next state. Let one decide. I'd do it like this:
+
+- When the countdown finishes, it checks for the last level: if it was the last one, `next.set(Results)`; otherwise, request the next level and `next.set(Playing)`.
+- Drop the `OnExit(Finished)` registration for `advance_to_next_level`.
+
+That check needs `CurrentLevel`, `RequestedLevel` and `LEVELS`, which are all private to `level.rs`. So the cleanest option is to move the countdown into `level.rs`, since it's level flow rather than timing anyway. The other option is to make those `pub(crate)` and leave it in `timer.rs`.
+**** TODO Show latest total and best total time
+**** TODO Wait for input for restart or exit
+
+
+* Features
+** DONE Discovery
+:PROPERTIES:
+:ID:       F-001
+:END:
+*** Intent
+Explore the project
+*** Requirements
+- [X] Find out what exists already
+
+** DONE Player
+:PROPERTIES:
+:ID:       F-002
+:END:
+*** Intent
+The cube the player rolls around the course.
+*** Requirements
+- [X] Physics cube that rolls (WASD)
+- [X] Sprint (Shift)
+- [X] Jump (Space), only when grounded
+
+** DONE Camera
+:PROPERTIES:
+:ID:       F-003
+:END:
+*** Intent
+See the cube and the course around it.
+*** Requirements
+- [X] Camera follows the player
+- [X] Orbit with the mouse
+- [X] Cursor grabbed while playing, Esc releases it
+
+** DONE Levels
+:PROPERTIES:
+:ID:       F-004
+:END:
+*** Intent
+Courses are made in Blender so new levels need no code.
+*** Requirements
+- [X] Load levels from Blender via Skein
+- [X] Spawn point and finish
+- [X] Kill zone and falling off restarts the level
+- [X] Restart with R
+- [X] Multiple levels, next level after finishing
+- [X] Modular minigolf kit and level template
+- [X] Levels 01-06
+
+** DONE Obstacles
+:PROPERTIES:
+:ID:       F-005
+:END:
+*** Intent
+Stuff in the way, so getting to the finish takes skill.
+*** Requirements
+- [X] CubePile (loose cubes, by count or density)
+- [X] Spinner (configurable axis)
+- [X] Bouncer (kicks the player away)
+- [X] Mover (slides to an offset while active)
+
+** DONE Timer and results
+:PROPERTIES:
+:ID:       F-006
+:END:
+*** Intent
+Racing the clock is the point of the game.
+*** Requirements
+- [X] Level timer on the HUD
+- [X] Timer stops at the finish, resets on restart
+- [X] Results phase, then the next level
+
+** STRT Buttons and doors
+:PROPERTIES:
+:ID:       F-007
+:END:
+*** Intent
+A button somewhere in the level opens a door somewhere else, so the
+"wrong" path can be the required one. Design in ideas.md.
+*** Requirements
+- [X] Sender/Receiver linked by channel, several pairs per level
+- [X] Press zone sensor, pressed by any dynamic body or player only
+- [X] Door (Mover under a Receiver) opens while the channel is hot (Hold)
+- [X] +Toggle mode: stays pressed until restart+ (Dropped for v1)
+- [X] +Timed mode: door closes again after a delay+ (Partialy adhock implementation in map)
+- [X] +Button feedback (sinks / changes colour)+ (Out of scope)
+- [X] +Buttons and doors reset on restart+ (They close before reaching them anyways)
+- [X] Kit pieces: KIT_Button, KIT_ButtonDeadEnd, KIT_Door
+- [X] Used in at least one real level (level_07)
+
+** TODO v1 release
+:PROPERTIES:
+:ID:       F-008
+:DEPENDS:  F-007
+:END:
+*** Intent
+Call it done: a game someone else can play from start to finish.
+*** Requirements
+- [X] All levels playable start to finish without getting stuck
+- [ ] Something after the last level (end screen / total time) instead of wrapping to level 01
+- [X] README says how to play (controls)
+- [ ] Release build runs on Linux and Windows
